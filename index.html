@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>কোম্পানি ERP</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-gray-100 font-sans" onload="loadRequisitions()">
+    <nav class="bg-emerald-600 p-4 text-white shadow-md flex justify-between items-center">
+        <h1 class="text-xl font-bold">📋 Requisition ERP System</h1>
+        <div>
+            <select id="roleSwitcher" onchange="filterRoleView()" class="bg-emerald-700 text-white p-1 rounded border border-emerald-500 text-sm focus:outline-none">
+                <option value="Employee">কর্মী (Employee)</option>
+                <option value="Dept_Head">ডিপার্টমেন্ট হেড</option>
+                <option value="Super_Admin">সুপার অ্যাডমিন (ফাইনাল)</option>
+            </select>
+        </div>
+    </nav>
+    <div class="max-w-7xl mx-auto p-4 grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="bg-white p-6 rounded-lg shadow-sm h-fit border border-gray-200">
+            <h2 class="text-lg font-semibold mb-4 border-b pb-2 text-gray-800">📝 নতুন রিকুইজিশন এন্ট্রি</h2>
+            <form id="reqForm" onsubmit="submitRequisition(event)" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">আবেদনকারীর নাম</label>
+                    <input type="text" id="requester" required class="mt-1 w-full p-2 border border-gray-300 rounded focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">মালামালের নাম</label>
+                    <input type="text" id="itemName" required class="mt-1 w-full p-2 border border-gray-300 rounded focus:outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">পরিমাণ</label>
+                        <input type="number" id="itemQty" required min="1" class="mt-1 w-full p-2 border border-gray-300 rounded focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">আনুমানিক খরচ (৳)</label>
+                        <input type="number" id="estCost" required min="1" class="mt-1 w-full p-2 border border-gray-300 rounded focus:outline-none">
+                    </div>
+                </div>
+                <button type="submit" class="w-full bg-emerald-600 text-white font-medium py-2 rounded shadow hover:bg-emerald-700 transition cursor-pointer">সাবমিট করুন</button>
+            </form>
+        </div>
+        <div class="bg-white p-6 rounded-lg shadow-sm lg:col-span-2 border border-gray-200">
+            <h2 class="text-lg font-semibold mb-4 border-b pb-2 text-gray-800">📊 রিকুইজিশন ও ট্র্যাকিং লিস্ট</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-gray-50 border-b border-gray-200 text-gray-700 font-semibold">
+                            <th class="p-3">ID</th>
+                            <th class="p-3">মালামাল ও আবেদনকারী</th>
+                            <th class="p-3">Dept Head Status</th>
+                            <th class="p-3">Final Status</th>
+                            <th class="p-3">প্রকৃত খরচ ও ডেলিভারি</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="divide-y divide-gray-100 text-gray-600">
+                        <tr><td colspan="5" class="p-4 text-center">ডাটা লোড হচ্ছে...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <script>
+        // ⚠️ নিচের লাইনে আপনার কপি করা গুগল ওয়েব অ্যাপের ইউআরএলটি বসান
+        const API_URL = "https://script.google.com/macros/s/AKfycbwgthXP6QhzoKhe0IG0x8nbiR3odLpks6vo4lJ-QP8PYBC3MWu6ON23QcLujWB2dxqz/exec"; 
+
+        async function loadRequisitions() {
+            try {
+                const res = await fetch(API_URL);
+                const data = await res.json();
+                const role = document.getElementById('roleSwitcher').value;
+                const tbody = document.getElementById('tableBody');
+                tbody.innerHTML = "";
+                if(data.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-gray-400">কোনো রিকুইজিশন রেকর্ড পাওয়া যায়নি।</td></tr>`;
+                    return;
+                }
+                data.reverse().forEach(item => {
+                    let deptAction = `<span class="bg-gray-100 text-gray-600 px-2 py-1 rounded text-xs font-semibold">${item.deptHeadStatus}</span>`;
+                    if(item.deptHeadStatus === "Pending") {
+                        if(role === "Dept_Head") {
+                            deptAction = `<div class="flex space-x-1"><button onclick="updateStatus(${item.rowIndex}, 'DeptHeadStatus', 'Approved')" class="bg-green-500 text-white px-2 py-0.5 rounded text-xs hover:bg-green-600 cursor-pointer">Approve</button><button onclick="updateStatus(${item.rowIndex}, 'DeptHeadStatus', 'Rejected')" class="bg-red-500 text-white px-2 py-0.5 rounded text-xs hover:bg-red-600 cursor-pointer">Reject</button></div>`;
+                        } else { deptAction = `<span class="bg-yellow-100 text-yellow-800 px-2 py-1 rounded text-xs font-semibold">Pending</span>`; }
+                    } else if(item.deptHeadStatus === "Approved") { deptAction = `<span class="bg-green-100 text-green-800 px-2 py-1 rounded text-xs font-semibold">Approved</span>`; }
+                    else if(item.deptHeadStatus === "Rejected") { deptAction = `<span class="bg-red-100 text-red-800 px-2 py-1 rounded text-xs font-semibold">Rejected</span>`; }
+
+                    let finalAction = `<span class="bg-gray-100 text-gray-400 px-2 py-1 rounded text-xs">Waiting</span>`;
+                    if(item.deptHeadStatus === "Approved") {
+                        if(item.finalStatus === "Pending") {
+                            if(role === "Super_Admin") {
+                                finalAction = `<div class="flex space-x-1"><button onclick="updateStatus(${item.rowIndex}, 'FinalStatus', 'Approved')" class="bg-green-500 text-white px-2 py-0.5 rounded text-xs hover:bg-green-600 cursor-pointer">Approve</button><button onclick="updateStatus(${item.rowIndex}, 'FinalStatus', 'Rejected')" class="bg-red-500 text-white px-2 py-0.5 rounded text-xs hover:bg-red-600 cursor-pointer">Reject</button></div>`;
+                            } else { finalAction = `<span class="bg-yellow-100 text-yellow-800 px-2 py-1 rounded text-xs font-semibold">Pending</span>`; }
+                        } else if(item.finalStatus === "Approved") { finalAction = `<span class="bg-green-100 text-green-800 px-2 py-1 rounded text-xs font-semibold">Approved</span>`; }
+                        else if(item.finalStatus === "Rejected") { finalAction = `<span class="bg-red-100 text-red-800 px-2 py-1 rounded text-xs font-semibold">Rejected</span>`; }
+                    }
+
+                    let purchaseAction = `<span class="text-gray-400">—</span>`;
+                    if(item.finalStatus === "Approved") {
+                        if(item.actualCost) {
+                            purchaseAction = `<div class="text-emerald-700 font-bold">৳${item.actualCost}</div><div class="text-xs text-gray-400 mt-0.5">ডেলিভারি: ${item.deliveryDate}</div>`;
+                        } else if(role === "Super_Admin" || role === "Dept_Head") {
+                            purchaseAction = `<div class="flex flex-col space-y-1 w-24"><input type="number" id="actCost-${item.rowIndex}" placeholder="প্রকৃত খরচ" class="p-1 border border-gray-300 text-xs rounded focus:outline-none"><button onclick="submitPurchase(${item.rowIndex})" class="bg-blue-600 text-white px-2 py-0.5 rounded text-xs hover:bg-blue-700 cursor-pointer">ডেলিভারি ডান</button></div>`;
+                        } else { purchaseAction = `<span class="text-blue-600 font-medium text-xs">অনুমোদিত (কেনার অপেক্ষায়)</span>`; }
+                    }
+
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-gray-50 transition">
+                            <td class="p-3 font-mono font-bold text-emerald-600">${item.id}</td>
+                            <td class="p-3">
+                                <div class="font-semibold text-gray-800">${item.itemName} (${item.quantity} পিস)</div>
+                                <div class="text-xs text-gray-400 mt-0.5">আবেদনকারী: ${item.requester} | আনুমানিক খরচ: ৳${item.estimatedCost} | তারিখ: ${item.date}</div>
+                            </td>
+                            <td class="p-3">${deptAction}</td>
+                            <td class="p-3">${finalAction}</td>
+                            <td class="p-3">${purchaseAction}</td>
+                        </tr>
+                    `;
+                });
+            } catch (error) {
+                console.error(error);
+                document.getElementById('tableBody').innerHTML = `<tr><td colspan="5" class="p-4 text-center text-red-500">ডাটা লোড করতে সমস্যা হয়েছে। ইউআরএল চেক করুন।</td></tr>`;
+            }
+        }
+
+        async function submitRequisition(e) {
+            e.preventDefault();
+            const body = {
+                action: "create",
+                requester: document.getElementById('requester').value,
+                itemName: document.getElementById('itemName').value,
+                quantity: document.getElementById('itemQty').value,
+                estimatedCost: document.getElementById('estCost').value
+            };
+            await fetch(API_URL, { method: "POST", body: JSON.stringify(body) });
+            document.getElementById('reqForm').reset();
+            loadRequisitions();
+        }
+
+        async function updateStatus(rowIndex, column, value) {
+            const body = { action: "update", rowIndex, column, value };
+            await fetch(API_URL, { method: "POST", body: JSON.stringify(body) });
+            loadRequisitions();
+        }
+
+        async function submitPurchase(rowIndex) {
+            const actualCost = document.getElementById(`actCost-${rowIndex}`).value;
+            if(!actualCost) return alert("দয়া করে প্রকৃত খরচ টাইপ করুন।");
+            const body = { action: "update", rowIndex, column: "Purchase", actualCost };
+            await fetch(API_URL, { method: "POST", body: JSON.stringify(body) });
+            loadRequisitions();
+        }
+
+        function filterRoleView() { loadRequisitions(); }
+    </script>
+</body>
+</html>
